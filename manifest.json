@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Gestão",
+  "short_name": "Gestão",
+  "description": "Sistema de gestão de assinaturas",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f4f7",
+  "theme_color": "#172554",
+  "icons": [
+    {
+      "src": "./icon-tv.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
