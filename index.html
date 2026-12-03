@@ -1,5 +1,9 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#172554">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon-tv.svg">
+<link rel="apple-touch-icon" href="./icon-tv.svg">
 <title>Assinaturas</title><style>
 body{font-family:system-ui,sans-serif;margin:0;background:#f2f4f7;color:#17202a}main{max-width:520px;margin:auto;padding:16px}
 section,form{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
@@ -90,4 +94,11 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>mostrar(b.datas
 $('atualizar').onclick=()=>api({acao:'listar'}).then(()=>$('msg').textContent='Atualizado.').catch(e=>$('msg').textContent=e.message);
 $('sair').onclick=()=>{try{localStorage.removeItem('cfg')}catch(e){}location.reload()};
 if(cfg)entrar();
-</script></body></html>
+</script><script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => console.error("Falha ao registrar o app:", err));
+  });
+}
+</script>
+</body></html>
