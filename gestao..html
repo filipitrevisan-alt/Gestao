@@ -1,0 +1,93 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>Assinaturas</title><style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f2f4f7;color:#17202a}main{max-width:520px;margin:auto;padding:16px}
+section,form{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
+input,select,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #ccd}
+button{background:#1f4e78;color:#fff;border:0;font-weight:600}button.sec{background:#e4e9f0;color:#17202a;padding:8px}
+label{font-size:13px;color:#556}.item{border-top:1px solid #eee;padding:10px 0}.vencido{color:#b00020}.perto{color:#a15c00}.ok{color:#1b6e3c}[hidden]{display:none!important}nav{display:flex;gap:6px;margin-bottom:10px}nav button{background:#e4e9f0;color:#17202a;padding:10px 4px}nav button.ativo{background:#1f4e78;color:#fff}.linha{display:flex;justify-content:space-between;padding:4px 0}h3{margin:6px 0;font-size:16px}
+</style></head><body><main>
+<h2>Assinaturas</h2><p id="msg" role="status"></p>
+<form id="login"><label>Link do Apps Script (termina em /exec)</label><input id="url" type="url" required>
+<label>Senha</label><input id="chave" type="password" required><button>Entrar</button></form>
+<div id="app" hidden>
+<nav><button type="button" data-aba="novo" class="ativo">Cadastro</button><button type="button" data-aba="fin">Financeiro</button><button type="button" data-aba="venc">Vencimentos</button></nav>
+<form id="novo">
+<label>Usuário</label><input id="usuario" required autocapitalize="none">
+<label>Contato (opcional)</label><input id="contato">
+<label>Meses</label><select id="meses"><option>1</option><option>2</option><option>3</option></select>
+<label>Acessos</label><select id="acessos"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+<label>Valor pago (R$)</label><input id="valor" type="number" min="0" step="0.01" required inputmode="decimal">
+<label>Data do pagamento</label><input id="pago" type="date" required>
+<label>Início da assinatura</label><input id="inicio" type="date" required>
+<label>Quem vendeu</label><select id="quem" required><option value="">Escolha…</option><option>Filipi</option><option>Israel</option><option>Outros</option></select>
+<div id="boxOutro" hidden><label>Nome do vendedor</label><input id="outro" list="vendedores"><datalist id="vendedores"></datalist></div>
+<button id="salvar">Salvar</button></form>
+<section id="fin" hidden></section>
+<section id="venc" hidden><input id="busca" placeholder="Buscar usuário"><div id="lista"></div></section>
+<button class="sec" id="atualizar">Atualizar</button><button class="sec" id="sair">Sair deste aparelho</button>
+</div></main><script>
+const $=id=>document.getElementById(id);let itens=[],cfg=null,pendente=null;
+try{cfg=JSON.parse(localStorage.getItem('cfg'))}catch(e){}
+const hoje=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const br=d=>d.split('-').reverse().join('/'),rs=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+async function api(dados){
+  const r=await fetch(cfg.url,{method:'POST',body:JSON.stringify({chave:cfg.chave,...dados})});
+  const j=await r.json();if(j.erro)throw new Error(j.erro);itens=j.itens;desenhar();
+}
+const chaveNome=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+function no(tag,texto,classe){const e=document.createElement(tag);e.textContent=texto;if(classe)e.className=classe;return e}
+function linha(a,b){const d=no('div','','linha');d.append(no('span',a),no('b',b));return d}
+function mostrar(aba){['novo','fin','venc'].forEach(a=>$(a).hidden=a!==aba);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('ativo',b.dataset.aba===aba))}
+function financeiro(){
+  const meses={};itens.forEach(i=>(meses[i.pago.slice(0,7)]??=[]).push(i));
+  const partes=Object.keys(meses).sort().reverse().map(m=>{
+    const l=meses[m],soma=k=>l.reduce((s,i)=>s+i[k],0),box=no('div','','item'),com={};
+    box.append(no('h3',m.split('-').reverse().join('/')),linha('Entrada bruta',rs(soma('valor'))));
+    l.filter(i=>i.comissao).forEach(i=>{const k=chaveNome(i.vendedor);com[k]??={nome:i.vendedor,total:0};com[k].total+=i.comissao});
+    Object.values(com).forEach(c=>box.append(linha('Comissão '+c.nome,rs(c.total))));
+    box.append(linha('Total de comissões',rs(soma('comissao'))),linha('Custo',rs(soma('custo'))),linha('Líquido real',rs(soma('valor')-soma('comissao')-soma('custo'))));
+    return box});
+  $('fin').replaceChildren(...(partes.length?partes:[no('p','Nenhuma venda ainda.')]));
+}
+function desenhar(){
+  const ult={};itens.forEach(i=>{const k=chaveNome(i.usuario);if(!ult[k]||i.vence>ult[k].vence)ult[k]=i});
+  const dias=i=>Math.round((Date.parse(i.vence)-Date.parse(hoje()))/864e5);
+  const l=Object.values(ult).filter(i=>chaveNome(i.usuario).includes(chaveNome($('busca').value))).sort((a,b)=>a.vence.localeCompare(b.vence));
+  const grupos=[['Vencidos','vencido',d=>d<0],['Avisar agora: vencem hoje ou amanhã','perto',d=>d===0||d===1],['Demais ativos','ok',d=>d>1]];
+  $('lista').replaceChildren(...grupos.flatMap(([titulo,classe,f])=>{
+    const g=l.filter(i=>f(dias(i)));
+    return [no('h3',`${titulo} (${g.length})`,classe),...g.map(i=>{
+      const el=no('div','','item'),b=no('button','Renovar','sec');
+      b.onclick=()=>{$('novo').reset();$('usuario').value=i.usuario;$('contato').value=i.contato;$('meses').value=i.meses;$('acessos').value=i.acessos;
+        $('pago').value=hoje();$('inicio').value=dias(i)<0?hoje():i.vence;preco();escolha();mostrar('novo');scrollTo(0,0)};
+      el.append(no('b',i.usuario+(dias(i)===0?' (hoje)':dias(i)===1?' (amanhã)':'')),no('div',`${br(i.vence)} · ${i.meses} mês(es) · ${i.acessos} acesso(s) · ${i.vendedor}`,classe),no('div',i.contato),b);return el})]}));
+  const nomes={};itens.forEach(i=>{if(!['filipi','israel'].includes(chaveNome(i.vendedor)))nomes[chaveNome(i.vendedor)]??=i.vendedor});
+  $('vendedores').replaceChildren(...Object.values(nomes).map(n=>new Option(n)));
+  financeiro();
+}
+const preco=()=>{$('valor').value=(60+15*($('acessos').value-1))*$('meses').value};
+const escolha=()=>{const o=$('quem').value==='Outros';$('boxOutro').hidden=!o;$('outro').required=o};
+const datas=()=>{$('pago').value=$('inicio').value=hoje()};
+async function entrar(){
+  $('msg').textContent='Carregando…';
+  try{await api({acao:'listar'});try{localStorage.setItem('cfg',JSON.stringify(cfg))}catch(e){}
+    $('login').hidden=true;$('app').hidden=false;$('msg').textContent=''}
+  catch(e){$('msg').textContent='Não consegui entrar: '+e.message}
+}
+$('login').onsubmit=e=>{e.preventDefault();cfg={url:$('url').value.trim(),chave:$('chave').value};entrar()};
+$('novo').onsubmit=async e=>{e.preventDefault();$('salvar').disabled=true;$('msg').textContent='Salvando…';
+  const d={acao:'novo'};['usuario','contato','inicio','pago','meses','acessos','valor'].forEach(k=>d[k]=$(k).value.trim());
+  d.vendedor=($('quem').value==='Outros'?$('outro').value:$('quem').value).trim();
+  // reaproveita o nome já cadastrado
+  const ja=itens.find(i=>chaveNome(i.vendedor)===chaveNome(d.vendedor));if(ja)d.vendedor=ja.vendedor;
+  const marca=JSON.stringify(d);if(!pendente||pendente.marca!==marca)pendente={marca,id:Date.now()+'-'+Math.random().toString(36).slice(2)};
+  try{await api({...d,id:pendente.id});pendente=null;$('novo').reset();datas();preco();escolha();$('msg').textContent='Salvo.'}
+  catch(err){$('msg').textContent='Não confirmou o salvamento: '+err.message}
+  $('salvar').disabled=false;scrollTo(0,0)};
+$('busca').oninput=desenhar;datas();preco();$('meses').onchange=$('acessos').onchange=preco;$('quem').onchange=escolha;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>mostrar(b.dataset.aba));
+$('atualizar').onclick=()=>api({acao:'listar'}).then(()=>$('msg').textContent='Atualizado.').catch(e=>$('msg').textContent=e.message);
+$('sair').onclick=()=>{try{localStorage.removeItem('cfg')}catch(e){}location.reload()};
+if(cfg)entrar();
+</script></body></html>
