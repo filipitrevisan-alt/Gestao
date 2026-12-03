@@ -70,7 +70,7 @@ function desenhar(){
   $('vendedores').replaceChildren(...Object.values(nomes).map(n=>new Option(n)));
   financeiro();
 }
-const preco=()=>{$('valor').value=(60+15*($('acessos').value-1))*$('meses').value};
+const preco=()=>{$('valor').value=(59.99+15*($('acessos').value-1))*$('meses').value};
 const escolha=()=>{const o=$('quem').value==='Outros';$('boxOutro').hidden=!o;$('outro').required=o};
 const datas=()=>{$('pago').value=$('inicio').value=hoje()};
 async function entrar(){
