@@ -14,7 +14,8 @@ label{font-size:13px;color:#556}.item{border-top:1px solid #eee;padding:10px 0}.
 <nav><button type="button" data-aba="novo" class="ativo">Cadastro</button><button type="button" data-aba="fin">Financeiro</button><button type="button" data-aba="venc">Vencimentos</button></nav>
 <form id="novo">
 <label>Usuário</label><input id="usuario" required autocapitalize="none">
-<label>Contato (opcional)</label><input id="contato">
+<label>WhatsApp com DDD (opcional)</label><input id="contato" type="tel" inputmode="tel" placeholder="(65) 99999-0000">
+<label>E-mail (opcional)</label><input id="email" type="email" inputmode="email" autocapitalize="none" placeholder="cliente@email.com">
 <label>Meses</label><select id="meses"><option>1</option><option>2</option><option>3</option></select>
 <label>Acessos</label><select id="acessos"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
 <label>Valor pago (R$)</label><input id="valor" type="number" min="0" step="0.01" required inputmode="decimal">
@@ -71,13 +72,13 @@ function desenhar(){
     const g=l.filter(i=>f(dias(i)));
     return [no('h3',`${titulo} (${g.length})`,classe),...g.map(i=>{
       const el=no('div','','item'),b=no('button','Renovar','sec');
-      b.onclick=()=>{$('novo').reset();$('usuario').value=i.usuario;$('contato').value=i.contato;$('meses').value=i.meses;$('acessos').value=i.acessos;
+      b.onclick=()=>{$('novo').reset();$('usuario').value=i.usuario;$('contato').value=i.contato;$('email').value=i.email;$('meses').value=i.meses;$('acessos').value=i.acessos;
         $('pago').value=hoje();$('inicio').value=dias(i)<0?hoje():i.vence;preco();escolha();mostrar('novo');scrollTo(0,0)};
       const zap=linkZap(i,dias(i));
-      el.append(no('b',i.usuario+(dias(i)===0?' (hoje)':dias(i)===1?' (amanhã)':'')),no('div',`${br(i.vence)} · ${i.meses} mês(es) · ${i.acessos} acesso(s) · ${i.vendedor}`,classe),no('div',i.contato));
+      el.append(no('b',i.usuario+(dias(i)===0?' (hoje)':dias(i)===1?' (amanhã)':'')),no('div',`${br(i.vence)} · ${i.meses} mês(es) · ${i.acessos} acesso(s) · ${i.vendedor}`,classe),no('div',[i.contato,i.email].filter(Boolean).join(' · ')));
       if(dias(i)===0||dias(i)===1){
         if(zap){const a=no('a','Avisar no WhatsApp','zap');a.href=zap;a.target='_blank';a.rel='noopener';el.append(a)}
-        else el.append(no('div','Sem WhatsApp válido: cadastre o número com DDD no Contato.','vencido'))}
+        else el.append(no('div','Sem WhatsApp válido: cadastre o WhatsApp com DDD.','vencido'))}
       el.append(b);return el})]}));
   const nomes={};itens.forEach(i=>{if(!['filipi','israel'].includes(chaveNome(i.vendedor)))nomes[chaveNome(i.vendedor)]??=i.vendedor});
   $('vendedores').replaceChildren(...Object.values(nomes).map(n=>new Option(n)));
@@ -94,7 +95,7 @@ async function entrar(){
 }
 $('login').onsubmit=e=>{e.preventDefault();cfg={url:$('url').value.trim(),chave:$('chave').value};entrar()};
 $('novo').onsubmit=async e=>{e.preventDefault();$('salvar').disabled=true;$('msg').textContent='Salvando…';
-  const d={acao:'novo'};['usuario','contato','inicio','pago','meses','acessos','valor'].forEach(k=>d[k]=$(k).value.trim());
+  const d={acao:'novo'};['usuario','contato','email','inicio','pago','meses','acessos','valor'].forEach(k=>d[k]=$(k).value.trim());
   d.vendedor=($('quem').value==='Outros'?$('outro').value:$('quem').value).trim();
   // reaproveita o nome já cadastrado
   const ja=itens.find(i=>chaveNome(i.vendedor)===chaveNome(d.vendedor));if(ja)d.vendedor=ja.vendedor;
