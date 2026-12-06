@@ -1,15 +1,11 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#172554">
-<link rel="manifest" href="./manifest.json">
-<link rel="icon" type="image/svg+xml" href="./icon-tv.svg">
-<link rel="apple-touch-icon" href="./icon-tv.svg">
 <title>Assinaturas</title><style>
 body{font-family:system-ui,sans-serif;margin:0;background:#f2f4f7;color:#17202a}main{max-width:520px;margin:auto;padding:16px}
 section,form{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
 input,select,button{box-sizing:border-box;width:100%;font-size:16px;padding:12px;margin:5px 0;border-radius:8px;border:1px solid #ccd}
 button{background:#1f4e78;color:#fff;border:0;font-weight:600}button.sec{background:#e4e9f0;color:#17202a;padding:8px}
-label{font-size:13px;color:#556}.item{border-top:1px solid #eee;padding:10px 0}.vencido{color:#b00020}.perto{color:#a15c00}.ok{color:#1b6e3c}[hidden]{display:none!important}nav{display:flex;gap:6px;margin-bottom:10px}nav button{background:#e4e9f0;color:#17202a;padding:10px 4px}nav button.ativo{background:#1f4e78;color:#fff}.linha{display:flex;justify-content:space-between;padding:4px 0}h3{margin:6px 0;font-size:16px}
+label{font-size:13px;color:#556}.item{border-top:1px solid #eee;padding:10px 0}.vencido{color:#b00020}.perto{color:#a15c00}.ok{color:#1b6e3c}[hidden]{display:none!important}a.zap{display:block;text-align:center;background:#1b6e3c;color:#fff;border-radius:8px;padding:12px;margin:5px 0;text-decoration:none;font-weight:600}nav{display:flex;gap:6px;margin-bottom:10px}nav button{background:#e4e9f0;color:#17202a;padding:10px 4px}nav button.ativo{background:#1f4e78;color:#fff}.linha{display:flex;justify-content:space-between;padding:4px 0}h3{margin:6px 0;font-size:16px}
 </style></head><body><main>
 <h2>Assinaturas</h2><p id="msg" role="status"></p>
 <form id="login"><label>Link do Apps Script (termina em /exec)</label><input id="url" type="url" required>
@@ -27,7 +23,7 @@ label{font-size:13px;color:#556}.item{border-top:1px solid #eee;padding:10px 0}.
 <label>Quem vendeu</label><select id="quem" required><option value="">Escolha…</option><option>Filipi</option><option>Israel</option><option>Outros</option></select>
 <div id="boxOutro" hidden><label>Nome do vendedor</label><input id="outro" list="vendedores"><datalist id="vendedores"></datalist></div>
 <button id="salvar">Salvar</button></form>
-<section id="fin" hidden></section>
+<section id="fin" hidden><label>Filtrar por vendedor (só consulta)</label><select id="fvend"><option value="">Todos</option></select><div id="finlista"></div></section>
 <section id="venc" hidden><input id="busca" placeholder="Buscar usuário"><div id="lista"></div></section>
 <button class="sec" id="atualizar">Atualizar</button><button class="sec" id="sair">Sair deste aparelho</button>
 </div></main><script>
@@ -43,16 +39,28 @@ const chaveNome=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase
 function no(tag,texto,classe){const e=document.createElement(tag);e.textContent=texto;if(classe)e.className=classe;return e}
 function linha(a,b){const d=no('div','','linha');d.append(no('span',a),no('b',b));return d}
 function mostrar(aba){['novo','fin','venc'].forEach(a=>$(a).hidden=a!==aba);document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('ativo',b.dataset.aba===aba))}
+function linkZap(i,d){
+  let n=i.contato.replace(/\D/g,'');
+  if(n.length===10||n.length===11)n='55'+n;
+  if(!/^55\d{10,11}$/.test(n))return '';
+  const texto=`Olá, ${i.usuario}! Tudo bem? 😊\nPassando para avisar que sua assinatura vence ${d===0?'hoje':'amanhã'}, dia ${br(i.vence)}. O acesso é encerrado automaticamente ao fim do período.\nPara renovar e continuar usando sem interrupção, é só responder esta mensagem.\nObrigado! Filipi e Israel`;
+  return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`;
+}
 function financeiro(){
-  const meses={};itens.forEach(i=>(meses[i.pago.slice(0,7)]??=[]).push(i));
+  const f=$('fvend').value;
+  const todos=[...new Map(itens.map(i=>[chaveNome(i.vendedor),i.vendedor])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  $('fvend').replaceChildren(new Option('Todos',''),...todos.map(n=>new Option(n,chaveNome(n))));$('fvend').value=todos.some(n=>chaveNome(n)===f)?f:'';
+  const sel=$('fvend').value;
+  const meses={};itens.filter(i=>!sel||chaveNome(i.vendedor)===sel).forEach(i=>(meses[i.pago.slice(0,7)]??=[]).push(i));
   const partes=Object.keys(meses).sort().reverse().map(m=>{
     const l=meses[m],soma=k=>l.reduce((s,i)=>s+i[k],0),box=no('div','','item'),com={};
     box.append(no('h3',m.split('-').reverse().join('/')),linha('Entrada bruta',rs(soma('valor'))));
     l.filter(i=>i.comissao).forEach(i=>{const k=chaveNome(i.vendedor);com[k]??={nome:i.vendedor,total:0};com[k].total+=i.comissao});
     Object.values(com).forEach(c=>box.append(linha('Comissão '+c.nome,rs(c.total))));
     box.append(linha('Total de comissões',rs(soma('comissao'))),linha('Custo',rs(soma('custo'))),linha('Líquido real',rs(soma('valor')-soma('comissao')-soma('custo'))));
+    if(sel)l.slice().sort((a,b)=>b.pago.localeCompare(a.pago)).forEach(i=>box.append(no('div',`${br(i.pago)} · ${i.usuario} · ${i.tipo} · ${rs(i.valor)}${i.comissao?' · comissão '+rs(i.comissao):''}`,'item')));
     return box});
-  $('fin').replaceChildren(...(partes.length?partes:[no('p','Nenhuma venda ainda.')]));
+  $('finlista').replaceChildren(...(partes.length?partes:[no('p','Nenhuma venda ainda.')]));
 }
 function desenhar(){
   const ult={};itens.forEach(i=>{const k=chaveNome(i.usuario);if(!ult[k]||i.vence>ult[k].vence)ult[k]=i});
@@ -65,12 +73,17 @@ function desenhar(){
       const el=no('div','','item'),b=no('button','Renovar','sec');
       b.onclick=()=>{$('novo').reset();$('usuario').value=i.usuario;$('contato').value=i.contato;$('meses').value=i.meses;$('acessos').value=i.acessos;
         $('pago').value=hoje();$('inicio').value=dias(i)<0?hoje():i.vence;preco();escolha();mostrar('novo');scrollTo(0,0)};
-      el.append(no('b',i.usuario+(dias(i)===0?' (hoje)':dias(i)===1?' (amanhã)':'')),no('div',`${br(i.vence)} · ${i.meses} mês(es) · ${i.acessos} acesso(s) · ${i.vendedor}`,classe),no('div',i.contato),b);return el})]}));
+      const zap=linkZap(i,dias(i));
+      el.append(no('b',i.usuario+(dias(i)===0?' (hoje)':dias(i)===1?' (amanhã)':'')),no('div',`${br(i.vence)} · ${i.meses} mês(es) · ${i.acessos} acesso(s) · ${i.vendedor}`,classe),no('div',i.contato));
+      if(dias(i)===0||dias(i)===1){
+        if(zap){const a=no('a','Avisar no WhatsApp','zap');a.href=zap;a.target='_blank';a.rel='noopener';el.append(a)}
+        else el.append(no('div','Sem WhatsApp válido: cadastre o número com DDD no Contato.','vencido'))}
+      el.append(b);return el})]}));
   const nomes={};itens.forEach(i=>{if(!['filipi','israel'].includes(chaveNome(i.vendedor)))nomes[chaveNome(i.vendedor)]??=i.vendedor});
   $('vendedores').replaceChildren(...Object.values(nomes).map(n=>new Option(n)));
   financeiro();
 }
-const preco=()=>{$('valor').value=(59.99+15*($('acessos').value-1))*$('meses').value};
+const preco=()=>{$('valor').value=((3990+1500*($('acessos').value-1))*$('meses').value/100).toFixed(2)};
 const escolha=()=>{const o=$('quem').value==='Outros';$('boxOutro').hidden=!o;$('outro').required=o};
 const datas=()=>{$('pago').value=$('inicio').value=hoje()};
 async function entrar(){
@@ -89,16 +102,9 @@ $('novo').onsubmit=async e=>{e.preventDefault();$('salvar').disabled=true;$('msg
   try{await api({...d,id:pendente.id});pendente=null;$('novo').reset();datas();preco();escolha();$('msg').textContent='Salvo.'}
   catch(err){$('msg').textContent='Não confirmou o salvamento: '+err.message}
   $('salvar').disabled=false;scrollTo(0,0)};
-$('busca').oninput=desenhar;datas();preco();$('meses').onchange=$('acessos').onchange=preco;$('quem').onchange=escolha;
+$('busca').oninput=desenhar;$('fvend').onchange=financeiro;datas();preco();$('meses').onchange=$('acessos').onchange=preco;$('quem').onchange=escolha;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>mostrar(b.dataset.aba));
 $('atualizar').onclick=()=>api({acao:'listar'}).then(()=>$('msg').textContent='Atualizado.').catch(e=>$('msg').textContent=e.message);
 $('sair').onclick=()=>{try{localStorage.removeItem('cfg')}catch(e){}location.reload()};
 if(cfg)entrar();
-</script><script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(err => console.error("Falha ao registrar o app:", err));
-  });
-}
-</script>
-</body></html>
+</script></body></html>
